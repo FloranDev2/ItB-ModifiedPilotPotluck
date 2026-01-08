@@ -9,7 +9,7 @@ return {
 	FTL_Start = {"What in the hell?"},
 	Gamestart_PostVictory = {"Oh shit, here we go again.","They see us as saviors. We must not fail them."},
 	Death_Revived = {"We only die twice.","They should have double tapped!"},
-	Death_Main = {"Farewell... my friends...","It's over for me... Give them hell!","Tell m-- *static*","I thought I fought thoroughly throughout though..."},
+	Death_Main = {"Farewell... my friends...","It's over for me... Give them hell!","Tell m-- *static*","I thought I fought thoroughly throughout though...","Delete my browser history."},
 	Death_Response = {"#main_second is not responding!"},
 	Death_Response_AI = {"It fought with us honorably, even though honor is a foreign concept to them."},
 	TimeTravel_Win = {"No, no, no! I want to stay here! Let me sta-- *static*"},
@@ -91,8 +91,8 @@ return {
 	-- Archive
 	Mission_Airstrike_Incoming = {"In comiiiing!"},
 	Mission_Tanks_Activated = {"Reinforcements have arrived!"},
-	Mission_Tanks_PartialActivated = {"Let's make "},
-	Mission_Dam_Reminder = {"Dam it! We need to focus "},
+	Mission_Tanks_PartialActivated = {"Let's make the surviving one count!"},
+	Mission_Dam_Reminder = {"Dam it! We need to focus the damn dam!"},
 	Mission_Dam_Destroyed = {"That reminds me of a mission in Command and Conquer Generals."},
 	Mission_Satellite_Destroyed = {"We just lost our intelligence gathering tool."},
 	Mission_Satellite_Imminent = {"Watch out, 'Argus V' is preparing for launch!"},
@@ -170,7 +170,7 @@ return {
 	Mission_tosx_Sub_Destroyed = {"Uh, is the sub supposed to go so deep underwater?","We lost contact with the crew. Chances of survival close to 0."},
 	Mission_tosx_Buoy_Destroyed = {"Oh buoy...","Well, we better ask Archive to use their satellite to compensate that loss to #corp's navigation systems."},
 	Mission_tosx_Rigship_Destroyed = {"The construction ship has sunk, in a deafening noise of the twisting hull.\nAt least we're not hearing the screams of the dying innoncents..."},
-	Mission_tosx_SpillwayOpen = {"<<Commander, please confirm that we are doing the right thing.>> Better be sure, it feels off to waste water on this arid island..."},
+	Mission_tosx_SpillwayOpen = {"We are creating a waterpark, aren't we?"},
 	Mission_tosx_OceanStart = {"Oof, I hope there's no giant underwater Vek monstrosity.","Did we deploy at the right place? Our Mechs can hardly fight here!"},
 
 	Mission_tosx_Scoutship_Destroyed = {"The blimp is down! The blimp is down!"},
@@ -216,8 +216,5 @@ return {
 	Truelch_Watchtower_Used = {"This War Rig is tough but lacks some equipment like a radio.\nWe won't be able to communicate with the crew, so we'll have to trust them."},
 
 	--Vertex
-	--New: the crystal shards now heal allies. So maybe I won't need to copy paste Project Phoenix effect.
 	Truelch_Vertex_OnDeathShards = {"I've kept some Vertex' Crystals in my cargo hold as a souvenir, but maybe we can use it on the Vek."},
-	Truelch_Vertex_Revive_Normal = {"Legends never die.","You time hasn't come yet soldier!"},
-	Truelch_Vertex_Revive_Final = {"Wake up samurai, we have a Hive to burn!"},
 }

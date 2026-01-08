@@ -2,10 +2,6 @@
 TODO:
 - FarLine trapped buildings are a bit too high
 - truelch_RSTMode:
-	- TEST: make a different dialog line for final island
-	- TEST: the unpowered building maybe end with 0 hp, and in this case, we should spawn nothing.
-	- I think I got the wrong trapped building...
-	- Reset turn will not turn the building again into a trapped building...
 
 - Fix the bugs below:
 
@@ -60,7 +56,7 @@ ISLAND NAMES:
 Archive:    archive
 R.S.T.:     rst
 Pinnacle:   pinnacle
-Detritus:   detritus²
+Detritus:   detritus
 
 Meridia:    Meridia
 Nautilus:   Nautilus_island_id
@@ -134,7 +130,7 @@ end
 
 	local islandName = "final"
 
-	LOG("[TRUELCH] getTrappedBuilding -> Game:GetCorp().name: "..Game:GetCorp().name)
+	--LOG("[TRUELCH] getTrappedBuilding -> Game:GetCorp().name: "..Game:GetCorp().name)
 
 	if Game:GetCorp().name ~= "" then
 		local islandIndex = easyEdit:getCurrentIslandSlot()
@@ -946,8 +942,7 @@ end
 -- DETRITUS MODE --
 truelch_DetritusMode = truelch_RepairMode:new{
 	aFM_name = "Detritus",
-	--aFM_desc = "Every unit is teleported to the position of the next one.\nUp to 20 random unoccupied tiles are also covered in A.C.I.D.",
-	aFM_desc = "Swap position with another unit.\nApply A.C.I.D. around the new position.",
+	aFM_desc = "Free action.\nSwap position with another unit.\nApply A.C.I.D. around the new position.",
 	aFM_icon = "img/modes/icon_detritus_mode.png",
 	aFM_limited = 4, --1
 
@@ -1109,7 +1104,7 @@ end
 -- CANDY MODE --
 truelch_CandyMode = truelch_RepairMode:new{
 	aFM_name = "Candy",
-	aFM_desc = "Switch position with the first aligned unit, confusing it.\nFree action.", 
+	aFM_desc = "Free action.\nSwitch position with the first aligned unit, confusing it.", 
 	aFM_icon = "img/modes/icon_candy_mode.png",
 	aFM_limited = 4, --1
 
@@ -1137,7 +1132,9 @@ function truelch_CandyMode:targeting(point)
 	return points
 end
 
---Swap with (first) aligned unit. Free action?
+--Swap with (first) aligned unit.
+--TODO: when weapon is armed, display a rainbow animation
+--I should do a "yeet" animation instead of teleportation, but I'm lazy
 function truelch_CandyMode:fire(p1, p2, se)
 
 	local damage = SpaceDamage(p2, 0, DIR_FLIP) --p1 or p2??
@@ -1158,8 +1155,7 @@ function truelch_CandyMode:fire(p1, p2, se)
 	if not IsTestMechScenario() then
 		--Free action
 		se:AddDelay(0.1)
-		--se:AddScript("Pawn:SetActive(true)")
-		se:AddScript("Board:GetPawn("..p2:GetString().."):SetActive(true)")
+		se:AddScript("Board:GetPawn("..p2:GetString().."):SetActive(true)") --p2 and not p1 because the Mech ends up there
 
 		se:AddScript([[
 			local cast = { main = ]]..Board:GetPawn(p2):GetId()..[[ }
@@ -1167,8 +1163,6 @@ function truelch_CandyMode:fire(p1, p2, se)
 		]])
 	end
 end
-
---TODO: when weapon is armed, display a rainbow animation
 
 
 -- FARLINE MODE --
@@ -1256,7 +1250,7 @@ function truelch_FarlineMode:fire(p1, p2, se)
 					okAmount = okAmount + 1
 					local floodAnim = SpaceDamage(curr, 0)
 					floodAnim.iTerrain = TERRAIN_WATER
-					floodAnim.sImageMark = "combat/icons/icon_truelch_tosx_create_water.png" --stolen from tosx
+					floodAnim.sImageMark = "combat/icons/icon_water.png"
 					if Board:GetTerrain(curr) == TERRAIN_MOUNTAIN then
 						floodAnim.iDamage = DAMAGE_DEATH
 					end
@@ -1327,13 +1321,13 @@ function truelch_WatchtowerMode:fire(p1, p2, se)
 	se:AddSound("/mech/prime/bottlecap_mech/move")
 
 	--Maybe after a delay?
-	se:AddDelay(1)
-	local pawn = Board:GetPawn(p2)
-	if pawn ~= nil then
-		LOG("[TRUELCH] YEAH")
-		pawn:Fall(0)
-		--pawn:SpawnAnimation()
-	end
+	--se:AddDelay(1)
+	--local pawn = Board:GetPawn(p2)
+	--if pawn ~= nil then
+		--LOG("[TRUELCH] YEAH")
+		--pawn:Fall(0) --doesn't work
+		--pawn:SpawnAnimation() --there's no emerge anim
+	--end
 
 	if not IsTestMechScenario() then
 		se:AddScript([[
@@ -1348,8 +1342,7 @@ end
 -- VERTEX MODE --
 truelch_VertexMode = truelch_RepairMode:new{
 	aFM_name = "Vertex",
-	--aFM_desc = "All units that dies during this turn (also during enemy turn) will shoot crystals in all directions, damaging the first non-building obstacle hit.\nFree action.\n\nOR: target a dead Mech to revive, boost and shield it.\nThis action is NOT free and consumes 2 stacks.",
-	aFM_desc = "All units that dies during this turn (also during enemy turn) will shoot crystals in all directions, damaging the first non-building obstacle hit. Allies are healed instead.\nNote: the projectiles are launched from the position the unit received the lethal damage, not the position where it ends up dying.",
+	aFM_desc = "Free action.\nAll units that dies during this turn (also during enemy turn) will shoot crystals in all directions, damaging the first non-building obstacle hit. Allies are healed instead.\nNote: the projectiles are launched from the position the unit received the lethal damage, not the position where it ends up dying.",
 	aFM_icon = "img/modes/icon_vertex_mode.png",
 	aFM_limited = 4, --1
 
@@ -1360,19 +1353,13 @@ function truelch_VertexMode:targeting(point)
 	local points = {}
 
 	local stacks = GAME.Potluck_Truelch_Memories["Vertex"]
-	--LOG("[TRUELCH] vertex stacks: "..tostring(stacks))
 	
 	for j = 0, 7 do
 		for i = 0, 7 do
 			local curr = Point(i, j)
 			local pawn = Board:GetPawn(curr)
-			if curr == point then --shards launcher (add enemies too? or any living unit??)
+			if curr == point then
 				points[#points+1] = curr
-			--Since crystal shards heal, no need to do an alternative project phoenix effect.
-			--[[
-			elseif pawn ~= nil and pawn:IsDead() and pawn:IsMech() and stacks >= 2 then --Phoenix Project revive + boost + shield
-				points[#points+1] = curr
-			]]
 			end
 		end
 	end
@@ -1385,71 +1372,23 @@ function truelch_VertexMode:fire(p1, p2, se)
 
 	if p2 == p1 then
 		--Crystal shards on death effect
-		--modapiext.dialog:triggerRuledDialog("Truelch_Vertex_Used", cast)
 		se:AddScript([[
 			GetCurrentMission().Potluck_Truelch_Vertex = true
 			Board:AddAlert(]]..p1:GetString()..[[, "CRYSTAL PROJECTILES")
 			Board:Ping(]]..p1:GetString()..[[, GL_Color(255, 55, 0, 1))
 		]])
 
-		se:AddSound("/props/freezing") --"/props/exploding_mine" --"/impact/generic/explosion" --"/enemy/digger_1/attack_queued" --"/props/freezing"
+		se:AddSound("/props/freezing")
 
 		if not IsTestMechScenario() then
+			--Free action
+			se:AddDelay(0.1)
+			se:AddScript("Board:GetPawn("..p1:GetString().."):SetActive(true)")
 			se:AddScript([[
 				local cast = { main = ]]..Board:GetPawn(p1):GetId()..[[ }
 				modapiext.dialog:triggerRuledDialog("Truelch_Vertex_OnDeathShards", cast)
 			]])
 		end
-	--[[
-	elseif pawn ~= nil and pawn:IsMech() and pawn:IsDead() and stacks >= 2 then
-		--logic from resurrect.lua by tosx (Vertex island)
-		se:AddSound("/impact/generic/ricochet")
-		se:AddSound("/enemy/shared/robot_power_on")
-
-		se:AddBounce(p1, 1)
-		local dummy = SpaceDamage(p2)
-		--this icon was made by tosx. I imported it so that in case the player don't have Vertex enabled but play the pilot in test mode, he can still play this
-		dummy.sImageMark = "combat/icons/truelch_tosx_icon_revive_glow.png"
-		se:AddArtillery(dummy, "effects/truelch_tosx_shotup_reviver.png", FULL_DELAY)
-
-		se:AddBoardShake(0.6)
-
-		local revive = SpaceDamage(p2, -10)
-		revive.bHide = true
-		revive.sScript = "Board:GetPawn("..p2:GetString().."):SetBoosted(true)"
-		se:AddDamage(revive)
-
-		se:AddDelay(0.05)
-		local reviveS = SpaceDamage(p2)
-		reviveS.bHide = true
-		reviveS.iShield = EFFECT_CREATE --Can't shield mech at the same time we revive it
-		se:AddDamage(reviveS)
-		
-		if not IsTestMechScenario() then
-			--Consume one additional stack
-			]]
-			--se:AddScript([[GAME.Potluck_Truelch_Memories["Vertex"] = GAME.Potluck_Truelch_Memories["Vertex"] - 1]])
-
-			--Dialog
-			--if Game:GetCorp().name == ""  then
-				--Final island
-			--	se:AddScript([[
-			--		local cast = { main = ]]..Board:GetPawn(p1):GetId()..[[ }
-			--		modapiext.dialog:triggerRuledDialog("Truelch_Vertex_Revive_Final", cast)
-			--	]])
-			--else
-			--	--Regular island
-			--	local islandIndex = easyEdit:getCurrentIslandSlot()
-			--	local islandName = easyEdit.world[islandIndex]["island"]
-			--	se:AddScript([[
-			--		local cast = { main = ]]..Board:GetPawn(p1):GetId()..[[ }
-			--		modapiext.dialog:triggerRuledDialog("Truelch_Vertex_Revive_Normal", cast)
-			--	]])
-			--end
-		--end
-
-		--(it's also NOT a free action)
-
 	else
 		LOG("Unexpected target.")
 	end
@@ -1459,7 +1398,13 @@ end
 -- FMWeapon --
 TruelchSkillFMW_Link = aFM_WeaponTemplate:new{
 	Name = "Traveler's Nostalgia",
-	Description = "Spending time on an island increase popularity points that can be spent to ask for help.",
+	Description = "Spending time on an island increase popularity points that can be spent to ask for help.\nClick on the repair button to see all the support powers.",
+	--I'm lazy
+	--[[
+	TipImage = {
+
+	}
+	]]
 }
 
 function TruelchSkillFMW_Link:GetTargetArea(point)
@@ -1477,18 +1422,33 @@ function TruelchSkillFMW_Link:GetTargetArea(point)
 	)
 
 	--Assign limited uses here (for all modes, not only currentMode)
-	self:FM_SetUses(point, "truelch_ArchiveMode",    GAME.Potluck_Truelch_Memories["archive"])
-	self:FM_SetUses(point, "truelch_RSTMode",        GAME.Potluck_Truelch_Memories["rst"])
-	self:FM_SetUses(point, "truelch_PinnacleMode",   GAME.Potluck_Truelch_Memories["pinnacle"])
-	self:FM_SetUses(point, "truelch_DetritusMode",   GAME.Potluck_Truelch_Memories["detritus"])
+	if not IsTestMechScenario() then
+		self:FM_SetUses(point, "truelch_ArchiveMode",    GAME.Potluck_Truelch_Memories["archive"])
+		self:FM_SetUses(point, "truelch_RSTMode",        GAME.Potluck_Truelch_Memories["rst"])
+		self:FM_SetUses(point, "truelch_PinnacleMode",   GAME.Potluck_Truelch_Memories["pinnacle"])
+		self:FM_SetUses(point, "truelch_DetritusMode",   GAME.Potluck_Truelch_Memories["detritus"])
 
-	self:FM_SetUses(point, "truelch_MeridiaMode",    GAME.Potluck_Truelch_Memories["Meridia"])
-	self:FM_SetUses(point, "truelch_NautilusMode",   GAME.Potluck_Truelch_Memories["Nautilus_island_id"])
-	self:FM_SetUses(point, "truelch_CandyMode",      GAME.Potluck_Truelch_Memories["tatu_Candy_Island"])
+		self:FM_SetUses(point, "truelch_MeridiaMode",    GAME.Potluck_Truelch_Memories["Meridia"])
+		self:FM_SetUses(point, "truelch_NautilusMode",   GAME.Potluck_Truelch_Memories["Nautilus_island_id"])
+		self:FM_SetUses(point, "truelch_CandyMode",      GAME.Potluck_Truelch_Memories["tatu_Candy_Island"])
 
-	self:FM_SetUses(point, "truelch_FarlineMode",    GAME.Potluck_Truelch_Memories["FarLine"])
-	self:FM_SetUses(point, "truelch_WatchtowerMode", GAME.Potluck_Truelch_Memories["Watchtower"])
-	self:FM_SetUses(point, "truelch_VertexMode",     GAME.Potluck_Truelch_Memories["Vertex"])
+		self:FM_SetUses(point, "truelch_FarlineMode",    GAME.Potluck_Truelch_Memories["FarLine"])
+		self:FM_SetUses(point, "truelch_WatchtowerMode", GAME.Potluck_Truelch_Memories["Watchtower"])
+		self:FM_SetUses(point, "truelch_VertexMode",     GAME.Potluck_Truelch_Memories["Vertex"])
+	else
+		self:FM_SetUses(point, "truelch_ArchiveMode",    -1)
+		self:FM_SetUses(point, "truelch_RSTMode",        -1)
+		self:FM_SetUses(point, "truelch_PinnacleMode",   -1)
+		self:FM_SetUses(point, "truelch_DetritusMode",   -1)
+
+		self:FM_SetUses(point, "truelch_MeridiaMode",    -1)
+		self:FM_SetUses(point, "truelch_NautilusMode",   -1)
+		self:FM_SetUses(point, "truelch_CandyMode",      -1)
+
+		self:FM_SetUses(point, "truelch_FarlineMode",    -1)
+		self:FM_SetUses(point, "truelch_WatchtowerMode", -1)
+		self:FM_SetUses(point, "truelch_VertexMode",     -1)
+	end
 	
 	local currentMode = self:FM_GetMode(point)
 
@@ -1536,17 +1496,13 @@ function this:init(mod)
 	modApi:appendAsset("img/weapons/repair_truelch.png", mod.resourcePath.."img/weapons/repair_truelch.png")
 	modApi:appendAsset("img/weapons/truelch_ice_mines.png", mod.resourcePath.."img/weapons/truelch_ice_mines.png") --stolen from Generic's Sentient Weapons
 
-	--"borrowed" from tosx
-	modApi:appendAsset("img/combat/icons/icon_truelch_tosx_create_water.png", mod.resourcePath.."img/combat/icons/icon_truelch_tosx_create_water.png")
-		Location["combat/icons/icon_truelch_tosx_create_water.png"] = Point(-13, 10)
-
 	--evacuate
 	modApi:appendAsset("img/combat/icons/icon_truelch_evacuate.png", mod.resourcePath.."img/combat/icons/icon_truelch_evacuate.png")
 		Location["combat/icons/icon_truelch_evacuate.png"] = Point(-17, 6)
 
 	--force emerge (+ crack)
 	modApi:appendAsset("img/combat/icons/icon_truelch_emerge.png", mod.resourcePath.."img/combat/icons/icon_truelch_emerge.png")
-		Location["combat/icons/icon_truelch_emerge.png"] = Point(-6, 0)
+		Location["combat/icons/icon_truelch_emerge.png"] = Point(-14, 0)
 
 	--bombing run
 	modApi:appendAsset("img/combat/icons/icon_truelch_flip_teleport.png", mod.resourcePath.."img/combat/icons/icon_truelch_flip_teleport.png")
@@ -1555,12 +1511,6 @@ function this:init(mod)
 	--flip + teleport (candy)
 	modApi:appendAsset("img/combat/icons/icon_truelch_bomb.png", mod.resourcePath.."img/combat/icons/icon_truelch_bomb.png")
 		Location["combat/icons/icon_truelch_bomb.png"] = Point(-13, 0)
-
-	--also borrowed from tosx
-	modApi:appendAsset("img/combat/icons/truelch_tosx_icon_revive_glow.png", mod.resourcePath.."img/combat/icons/truelch_tosx_icon_revive_glow.png")
-		Location["combat/icons/truelch_tosx_icon_revive_glow.png"] = Point(-19, 7)
-
-	modApi:appendAsset("img/effects/truelch_tosx_shotup_reviver.png", mod.resourcePath.."img/effects/truelch_tosx_shotup_reviver.png")
 
 	--tosx' War Rig
 	--Sprites made by tosx.
@@ -1722,7 +1672,6 @@ end
 
 
 function this:load(options, version)
-	--LOG("[TRUELCH] load")
 	modapiext.dialog:addRuledDialog("Truelch_Airstrike_Requested", {Odds = 50,{main = "Truelch_Airstrike_Requested"},})
 	modapiext.dialog:addRuledDialog("Truelch_Trap_Requested",      {Odds = 50,{main = "Truelch_Trap_Requested"},})
 	modapiext.dialog:addRuledDialog("Truelch_Trap_Incoming",       {Odds = 50,{main = "Truelch_Trap_Incoming"},})
@@ -1736,8 +1685,6 @@ function this:load(options, version)
 	modapiext.dialog:addRuledDialog("Truelch_Farline_Used",        {Odds = 50,{main = "Truelch_Farline_Used"},})
 	modapiext.dialog:addRuledDialog("Truelch_Watchtower_Used",     {Odds = 50,{main = "Truelch_Watchtower_Used"},})
 	modapiext.dialog:addRuledDialog("Truelch_Vertex_OnDeathShards",{Odds = 35,{main = "Truelch_Vertex_OnDeathShards"},})
-	modapiext.dialog:addRuledDialog("Truelch_Vertex_Revive_Normal",{Odds = 35,{main = "Truelch_Vertex_Revive_Normal"},})
-	modapiext.dialog:addRuledDialog("Truelch_Vertex_Revive_Final", {Odds = 35,{main = "Truelch_Vertex_Revive_Final"},})
 end
 
 -- add personality.
@@ -1819,10 +1766,10 @@ local function rstEffect(p)
 	local effect = SkillEffect()
 
 	local health = Board:GetHealth(p)
-	LOG("[TRUELCH] health: "..tostring(health))
+	--LOG("[TRUELCH] health: "..tostring(health))
 
 	if health >= 1 then
-		LOG("[TRUELCH] health >= 1")
+		--LOG("[TRUELCH] health >= 1")
 		effect:AddSound("/support/helicopter/move")
 
 		effect:AddAirstrike(p, "effects/truelch_evac_heli.png")
@@ -1863,169 +1810,6 @@ local function rstEffect(p)
 	end
 end
 
---TODO: remove this
-local function computeNextTurnOrResetTurnEffects(archive, rst, isReset)
-
-	--Find the correct mech for dialog
-	local index = 0 --in the weird case that Truelch doesn't exist, the first pilot will bark
-	for id = 0, 2 do --doesn't work with my Hell Breachers passive. I should remove that passive anyway...
-		if Board:GetPawn(id):IsAbility(pilot.Skill) then
-			index = id
-			break
-		end
-	end
-
-	--Archive: do the airstrike
-	--if missionData().Potluck_Truelch_Archive ~= nil then
-	if archive ~= nil then
-
-		if isReset == false then
-
-			local effect = SkillEffect()
-			--local location = missionData().Potluck_Truelch_Archive
-			local location = archive
-
-			effect:AddScript([[
-				local cast = { main = ]]..Board:GetPawn(index):GetId()..[[ }
-				modapiext.dialog:triggerRuledDialog("Truelch_Airstrike_Incoming", cast)
-			]])
-			
-			effect:AddDelay(0.75)
-			effect:AddSound("/props/airstrike")
-			effect:AddAirstrike(location,"units/mission/bomber_1.png")
-			
-			local spaces = GetAttackArea(location)
-			
-			local damage = SpaceDamage(Point(0, 0), DAMAGE_DEATH)
-			damage.sAnimation = "ExploArt2"
-			damage.sSound = "/props/airstrike_explosion"
-			
-			for i, v in ipairs(spaces) do
-				damage.loc = v
-				effect:AddDamage(damage)
-				effect:AddBounce(v, 6)
-			end
-
-			Board:AddEffect(effect)
-		else
-			LOG("[TRUELCH] Archive reset!")
-
-			modApi:scheduleHook(550, function()
-
-				local index = 0 --in the weird case that Truelch doesn't exist, the first pilot will bark
-				for id = 0, 2 do --doesn't work with my Hell Breachers passive. I should remove that passive anyway...
-					if Board:GetPawn(id):IsAbility(pilot.Skill) then
-						index = id
-						break
-					end
-				end
-
-				local effect = SkillEffect()
-
-				--local location = archive
-				local location = missionData().Potluck_Truelch_Archive_Reset
-
-				effect:AddScript([[
-					local cast = { main = ]]..Board:GetPawn(index):GetId()..[[ }
-					modapiext.dialog:triggerRuledDialog("Truelch_Airstrike_Incoming", cast)
-				]])
-				
-				effect:AddDelay(0.75)
-				effect:AddSound("/props/airstrike")
-				effect:AddAirstrike(location,"units/mission/bomber_1.png")
-				
-				local spaces = GetAttackArea(location)
-				
-				local damage = SpaceDamage(Point(0, 0), DAMAGE_DEATH)
-				damage.sAnimation = "ExploArt2"
-				damage.sSound = "/props/airstrike_explosion"
-				
-				for i, v in ipairs(spaces) do
-					damage.loc = v
-					effect:AddDamage(damage)
-					effect:AddBounce(v, 6)
-				end
-
-				Board:AddEffect(effect)
-			end)
-		end
-	end
-
-	--RST: trap the building
-	--if missionData().Potluck_Truelch_RST ~= nil then
-	if rst ~= nil then
-		LOG("[TRUELCH] rst ~= nil")
-		LOG("[TRUELCH] type(rst): "..type(rst))
-		LOG("[TRUELCH] rst: "..rst:GetString())
-		local effect = SkillEffect()
-
-		--local p = missionData().Potluck_Truelch_RST
-		local p = rst
-
-		local health = Board:GetHealth(p)
-		LOG("[TRUELCH] health: "..tostring(health))
-
-		if health >= 1 then
-			if isReset == false then
-				LOG("[TRUELCH] health >= 1")
-				effect:AddSound("/support/helicopter/move")
-
-				effect:AddAirstrike(p, "effects/truelch_evac_heli.png")
-
-				if health > 2 then health = 2 end
-
-				local pawnName = getTrappedBuilding(tostring(health))
-
-				effect:AddSound("/impact/generic/grapple")
-
-				effect:AddScript([[
-					Board:SetTerrain(]]..p:GetString()..[[, TERRAIN_ROAD)
-					Board:AddAlert(]]..p:GetString()..[[, "BUILDING TRAPPED!")
-
-					local pawnName = getTrappedBuilding(]]..tostring(health)..[[)
-					if pawnName ~= nil and pawnName ~= "" then
-						Board:AddPawn("]]..pawnName..[[", ]]..p:GetString()..[[)
-					else
-						Board:AddPawn("Trapped_Building", ]]..p:GetString()..[[)
-					end
-				]])
-
-				LOG("[TRUELCH] computeNextTurnOrResetTurnEffects -> Game:GetCorp().name: "..Game:GetCorp().name)
-
-				--Dialog
-				if Game:GetCorp().name == ""  then
-					--Final island
-					effect:AddScript([[
-						local cast = { main = ]]..Board:GetPawn(index):GetId()..[[ }
-						modapiext.dialog:triggerRuledDialog("Truelch_Trap_Final_Incoming", cast)
-					]])
-				else
-					--Regular island
-					effect:AddScript([[
-						local cast = { main = ]]..Board:GetPawn(index):GetId()..[[ }
-						modapiext.dialog:triggerRuledDialog("Truelch_Trap_Incoming", cast)
-					]])
-				end
-				Board:AddEffect(effect)
-			else
-				--Is reset
-				--FUCK YOU GAME FOR FORCING ME TO DO THIS
-				modApi:scheduleHook(550, function()
-					local p = missionData().Potluck_Truelch_RST_Reset
-					Board:SetTerrain(p, TERRAIN_ROAD)
-					local pawnName = getTrappedBuilding(health)
-					LOG("[TRUELCH] pawnName: "..pawnName)
-					if pawnName ~= nil and pawnName ~= "" then
-						Board:AddPawn(pawnName, p)
-					else
-						Board:AddPawn("Trapped_Building", p)
-					end
-				end)
-			end
-		end
-	end
-end
-
 local EVENT_NextTurn = function(mission)
 	if Game:GetTeamTurn() == TEAM_PLAYER then
 		--Copy data (from next turn data to reset turn data)
@@ -2036,18 +1820,17 @@ local EVENT_NextTurn = function(mission)
 		--life is pain... au chocolat
 		if missionData().Potluck_Truelch_Archive ~= nil then
 			missionData().Potluck_Truelch_Archive_Reset = Point(missionData().Potluck_Truelch_Archive.x, missionData().Potluck_Truelch_Archive.y)
-		else
-			LOG("[TRUELCH] Bug prevented for Archive point!")
+		--else
+		--	LOG("[TRUELCH] Bug prevented for Archive point!")
 		end
 
 		if missionData().Potluck_Truelch_RST ~= nil then			
 			missionData().Potluck_Truelch_RST_Reset = Point(missionData().Potluck_Truelch_RST.x, missionData().Potluck_Truelch_RST.y)
-		else
-			LOG("[TRUELCH] Bug prevented for RST point!")
+		--else
+		--	LOG("[TRUELCH] Bug prevented for RST point!")
 		end
 
 		--Compute
-		--computeNextTurnOrResetTurnEffects(missionData().Potluck_Truelch_Archive, missionData().Potluck_Truelch_RST, false)
 		archiveEffect(missionData().Potluck_Truelch_Archive)
 		rstEffect(missionData().Potluck_Truelch_RST)
 
@@ -2066,15 +1849,12 @@ local EVENT_NextTurn = function(mission)
 end
 
 local EVENT_ResetTurn = function(mission)
-	LOG("Turn was reset!")
-
 	--I think I should do that too?
 	if missionData().Potluck_Truelch_Vertex == true then
 		missionData().Potluck_Truelch_Vertex = nil --or false?
 	end
 
 	--Compute
-	--computeNextTurnOrResetTurnEffects(missionData().Potluck_Truelch_Archive_Reset, missionData().Potluck_Truelch_RST_Reset, true)
 	modApi:scheduleHook(550, function()
 		archiveEffect(missionData().Potluck_Truelch_Archive_Reset)
 		rstEffect(missionData().Potluck_Truelch_RST_Reset)
